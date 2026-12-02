@@ -21,8 +21,15 @@ function el(tag, attributes = {}, ...children) {
 }
 
 // The exported page (known_issues.py export, <html data-static>) has no server behind it: it reads the data from
-// data/<family>.json beside it and does not link into the site.
+// data/<family>.json beside it and does not link into the site. It is read by the public, so it words things its own
+// way: we are CryptVerify, an issue is a finding (发现) with a type and no severity, and every family has a tab, the
+// ones not collected yet empty.
 const STATIC = 'static' in document.documentElement.dataset;
+const t = (site, exported) => (STATIC ? exported : site);
+const US = t('我们', 'CryptVerify');
+const WE = t('我们', ' CryptVerify ');  // within a sentence
+const ISSUE = t('问题', '发现');
+const UNIT = t('个问题', '项发现');
 
 async function api(url) {
   const response = await fetch(url);
@@ -37,7 +44,7 @@ const view = {data: null, family: new URLSearchParams(location.search).get('fami
               overlap: 'any', severity: '*', scope: '*', missed: '*', query: '', open: new Set()};
 
 const SOURCES = ['forum', 'ngcc', 'paper', 'ours'];
-const SOURCE_LABEL = {forum: '论坛', ngcc: 'ngcc.dev', paper: '论文', ours: '我们'};
+const SOURCE_LABEL = {forum: '论坛', ngcc: 'ngcc.dev', paper: '论文', ours: US};
 const LAYER_LABEL = {Design: '设计', Implementation: '实现', 'Side-channel': '侧信道'};
 const SEVERITY_LABEL = {Critical: '严重', High: '高', Medium: '中', Low: '低', Info: '信息'};
 const SEVERITY_TONE = {Critical: 'critical', High: 'high', Medium: 'medium', Low: 'low', Info: 'info'};
@@ -45,7 +52,7 @@ const STATUS_LABEL = {Confirmed: '已确认', Probable: '很可能', Lead: '线�
 const STATUS_HINT = {
   Confirmed: 'ngcc.dev：缺陷与攻击都已确认', Probable: 'ngcc.dev：缺陷已确认，攻击尚未完整推出',
   Lead: 'ngcc.dev：启发式线索，尚未实例化', 'Proof gap': 'ngcc.dev：证明不支持所声称的结论（本身不是攻击）',
-  Withdrawn: 'ngcc.dev：已撤回，不计为有效问题',
+  Withdrawn: 'ngcc.dev：已撤回，不计为有效' + ISSUE,
 };
 const VERIFICATION = {runtime: '可运行的复现程序', static: '静态检查', 'runtime+static': '复现程序与静态检查', review: '人工审阅（没有自动化验证）'};
 const MISSED_HINT = {
@@ -54,10 +61,11 @@ const MISSED_HINT = {
   unverified: '只验证参考 C 实现；优化与 AVX 路径、RTL、附加实现、测试驱动和构建配置不在其中。',
   doc_text: '笔误、说明文字、常量来源、安全分析和声明不改变算法的输入输出，等价验证对照不出来。',
   absorbed: '规格通过了 KAT 门并与实现一致，文档里另一处矛盾或未说明的地方没有被记录成发现。',
-  recorded: '验证过程其实记录了这个问题，但该项目的问题报告没有整理完成，所以没有列为我们的发现。',
-  version: '我们验证的代码与被报告的版本不同，缺陷在其中已修复。',
+  recorded: t('验证过程其实记录了这个问题，但该项目的问题报告没有整理完成，所以没有列为我们的发现。',
+              '验证过程其实记录了这一项，但该算法的发现报告没有整理完成，所以没有列为 CryptVerify 的发现。'),
+  version: WE.trimStart() + '验证的代码与被报告的版本不同，缺陷在其中已修复。',
   dead: '等价性证明只看实际执行的代码。',
-  pending: '新出现的问题，原因还没有写。',
+  pending: `新出现的${ISSUE}，原因还没有写。`,
 };
 const RESPONSE_TONE = {confirmed: 'warn', fix_proposed: 'ok', disputed: 'fail', replied: 'none', none: 'none'};
 
@@ -125,10 +133,17 @@ function count(value, source, overlap, title) {
 
 function renderHead() {
   const data = view.data;
-  $('title').textContent = `ngcc 候选算法问题汇总 · ${data.label}`;
-  document.title = `候选算法问题汇总 · ${data.label} · CryptVerify`;
-  $('lead').textContent = '按算法汇总四个来源发现的问题：NGCC 公开评论论坛、ngcc.dev 安全报告、MechCrypto 论文（ePrint 2026/3050）和我们自己的形式化验证。'
-    + '同一个问题被多个来源报道时合并为一条，并标明是谁发现的。';
+  $('title').textContent = t(`ngcc 候选算法问题汇总 · ${data.label}`, 'ngcc 候选算法已知发现汇总');
+  document.title = t(`候选算法问题汇总 · ${data.label} · CryptVerify`, `ngcc 候选算法已知发现汇总 · ${data.label} · CryptVerify`);
+  $('lead').textContent = t(
+    '按算法汇总四个来源发现的问题：NGCC 公开评论论坛、ngcc.dev 安全报告、MechCrypto 论文（ePrint 2026/3050）和我们自己的形式化验证。'
+    + '同一个问题被多个来源报道时合并为一条，并标明是谁发现的。',
+    '按算法汇总四个来源的发现：NGCC 公开评论论坛、ngcc.dev 安全报告、MechCrypto 论文（ePrint 2026/3050）和我们（CryptVerify）的形式化验证。'
+    + '同一项发现被多个来源报道时合并为一条，并标明由谁发现。目前收录哈希算法，其他类别的候选算法将陆续更新。');
+  const empty = STATIC && !data.candidates.length;  // a family not collected yet
+  for (const panel of document.querySelectorAll('main > .panel')) panel.classList.toggle('hidden', empty);
+  $('pending')?.classList.toggle('hidden', !empty);
+  if ($('pending')) $('pending').textContent = `${data.label}的候选算法尚未整理，后续更新。`;
   const sources = data.sources || {};
   const link = (href, text) => el('a', {href, target: '_blank', rel: 'noopener'}, text);
   const fetched = data.fetched_at ? `抓取于 ${dateTime(data.fetched_at)}` : '尚未抓取';
@@ -140,27 +155,29 @@ function renderHead() {
         ' 找到每个算法的 view comment 讨论串，读取其中全部留言和设计方回复（归档：', link(sources.forum, sources.forum), '）。'),
       el('td', {class: 'when'}, fetched)),
     el('tr', {}, el('th', {}, 'ngcc.dev'),
-      el('td', {}, sources.harness ? ['以 GitHub 仓库 ', link(sources.harness, sources.harness), ' 为准：它的问题清单 ',
-          link(sources.inventory, 'security/vulnerabilities.csv'), ' 列出全部已发布的问题（编号、证据状态、验证方式、标题），各算法目录下是复现代码；',
-          '每条问题的严重程度、范围和正文取自 ngcc.dev 的报告页（索引 ', link(sources.ngcc, sources.ngcc), '）。',
-          `各算法目录下的 ${sources.notes || 'pseudocode.md'}（“Implementation vs specification”一节）记录了他们对照规范与实现时发现的差异和缺陷，其中不少没有问题编号，这里也逐条列入。`]
-        : ['ngcc.dev 安全报告。从索引页 ', link(sources.ngcc, sources.ngcc), ' 进入每个候选算法的报告页，读取每条问题的编号、严重程度、证据状态和正文。']),
+      el('td', {}, sources.harness ? ['以 GitHub 仓库 ', link(sources.harness, sources.harness), ' 为准：它的', t('问题', ''), '清单 ',
+          link(sources.inventory, 'security/vulnerabilities.csv'), t(' 列出全部已发布的问题', ' 列出全部已发布的条目'), '（编号、证据状态、验证方式、标题），各算法目录下是复现代码；',
+          t('每条问题的严重程度、范围和正文', '每条的范围和正文'), '取自 ngcc.dev 的报告页（索引 ', link(sources.ngcc, sources.ngcc), '）。',
+          `各算法目录下的 ${sources.notes || 'pseudocode.md'}（“Implementation vs specification”一节）记录了他们对照规范与实现时发现的差异和缺陷，其中不少没有${t('问题', '')}编号，这里也逐条列入。`]
+        : ['ngcc.dev 安全报告。从索引页 ', link(sources.ngcc, sources.ngcc), ' 进入每个候选算法的报告页，', t('读取每条问题的编号、严重程度、证据状态和正文。', '读取每条的编号、证据状态和正文。')]),
       el('td', {class: 'when'}, fetched)),
     sources.paper ? el('tr', {}, el('th', {}, '论文'),
       el('td', {}, `${sources.paper.title}（`, link(sources.paper.url, sources.paper.url), '）。取自论文的结果仓库 ',
-        link(sources.paper.repository, sources.paper.repository), '：results.csv 给出每个候选算法的一条主要结论（严重程度、证据状态、层面、一句话结论），各算法目录下有适用范围与条件（README.md）和完整结果（result.pdf）。',
+        link(sources.paper.repository, sources.paper.repository), '：results.csv 给出每个候选算法的一条主要结论（', t('严重程度、', ''), '证据状态、层面、一句话结论），各算法目录下有适用范围与条件（README.md）和完整结果（result.pdf）。',
         `${data.candidates.filter((row) => row.paper).length} 个算法有结论。`),
       el('td', {class: 'when'}, fetched)) : null,
-    el('tr', {}, el('th', {}, '我们'),
-      el('td', {}, '本平台对各算法做形式化验证时整理的问题报告（实现缺陷、文档与实现不一致、文档内部不一致、文档未定义）',
-        STATIC ? null : ['，见 ', el('a', {href: '/report'}, '验证报告')], `。${projects} 个算法有对应项目，其中 ${reports} 个的问题报告已整理完成。`),
+    el('tr', {}, el('th', {}, US),
+      el('td', {}, t('本平台对各算法做形式化验证时整理的问题报告', 'CryptVerify 对各算法做形式化验证时整理的发现'), '（实现缺陷、文档与实现不一致、文档内部不一致、文档未定义）',
+        STATIC ? null : ['，见 ', el('a', {href: '/report'}, '验证报告')],
+        t(`。${projects} 个算法有对应项目，其中 ${reports} 个的问题报告已整理完成。`, `。已验证 ${projects} 个算法，其中 ${reports} 个的发现已整理完成。`)),
       el('td', {class: 'when'}, data.exported_at ? `导出于 ${dateTime(data.exported_at)}` : '实时读取项目记录')));
-  $('method').textContent = '合并方式：每个算法的论坛留言和 ngcc.dev 问题由模型按内容归并成问题并写出中文标题与摘要'
-    + (data.merged_at ? `（${dateTime(data.merged_at)}）` : '') + '；我们的问题再与已公开的逐条比对，同一个问题并在一起'
+  $('method').textContent = `合并方式：每个算法的论坛留言和 ngcc.dev ${t('问题', '条目')}由模型按内容归并成${ISSUE}并写出中文标题与摘要`
+    + (data.merged_at ? `（${dateTime(data.merged_at)}）` : '') + `；${WE}的${ISSUE}再与已公开的逐条比对，同一${t('个问题', '项发现')}并在一起`
     + (data.matched_at ? `（${dateTime(data.matched_at)}）` : '')
-    + '；pseudocode.md 的记录和论文的结论由 Claude 阅读后逐条判断，是已有问题的并入该问题，其余单独成条'
-    + '。严重程度取自 ngcc.dev 的报告页；ngcc.dev 没有评级而论文有结论的，用论文的评级（虚线框），两者都没有的不评级。展开任一问题可看到各来源的原文和链接。';
-  const tabs = data.families.filter((item) => item.available);
+    + `；pseudocode.md 的记录和论文的结论由 Claude 阅读后逐条判断，是已有${ISSUE}的并入该${ISSUE}，其余单独成条。`
+    + t('严重程度取自 ngcc.dev 的报告页；ngcc.dev 没有评级而论文有结论的，用论文的评级（虚线框），两者都没有的不评级。', '')
+    + `展开任一${ISSUE}可看到各来源的原文和链接。`;
+  const tabs = data.families.filter((item) => STATIC || item.available);
   $('family-tabs').replaceChildren(...tabs.map((item) => el('button', {type: 'button', role: 'tab',
     'aria-selected': String(item.name === data.family), onclick: () => selectFamily(item.name)}, item.label)));
   $('family-tabs').classList.toggle('hidden', tabs.length < 2);
@@ -173,8 +190,8 @@ function renderOverview() {
     note ? el('small', {}, note) : null);
   $('figures').replaceChildren(
     figure(data.candidates.length, '候选算法'),
-    figure(data.candidates.filter((row) => row.issues.length).length, '发现问题的算法'),
-    figure(issues.length, '问题', '多个来源报道的同一问题算一个'),
+    figure(data.candidates.filter((row) => row.issues.length).length, t('发现问题的算法', '有发现的算法')),
+    figure(issues.length, ISSUE, t('多个来源报道的同一问题算一个', '多个来源报道的同一项发现算一条')),
     figure(issues.filter(shared).length, '多个来源都发现'),
     figure(issues.filter((issue) => !shared(issue)).length, '只有一个来源发现'));
   $('by-source').replaceChildren(...SOURCES.map((source) => {
@@ -184,10 +201,10 @@ function renderOverview() {
       .filter(([, number]) => number).map(([name, number]) => `与${SOURCE_LABEL[name]}重合 ${number}`);
     return el('tr', {},
       el('th', {}, el('span', {class: `dot ${source}`}), SOURCE_LABEL[source]),
-      el('td', {class: 'num'}, count(found.length, source, 'any', `看${SOURCE_LABEL[source]}发现的全部问题`)),
+      el('td', {class: 'num'}, count(found.length, source, 'any', t(`看${SOURCE_LABEL[source]}发现的全部问题`, `看${SOURCE_LABEL[source]}的全部发现`))),
       el('td', {class: 'num strong'}, count(found.filter((issue) => alone(issue, source)).length, source, 'only',
-        `看只有${SOURCE_LABEL[source]}发现的问题`)),
-      el('td', {class: 'num'}, count(found.filter(shared).length, source, 'shared', `看${SOURCE_LABEL[source]}与其他来源都发现的问题`)),
+        t(`看只有${SOURCE_LABEL[source]}发现的问题`, `看只有${SOURCE_LABEL[source]}报道的发现`))),
+      el('td', {class: 'num'}, count(found.filter(shared).length, source, 'shared', t(`看${SOURCE_LABEL[source]}与其他来源都发现的问题`, `看${SOURCE_LABEL[source]}与其他来源都报道的发现`))),
       el('td', {class: 'muted'}, overlap.join('，') || '—'));
   }));
 }
@@ -197,8 +214,8 @@ function renderMissed() {
   const missed = allIssues().filter((issue) => issue.missed);
   const kinds = Object.entries(view.data.missed).map(([kind, label]) => [kind, label, missed.filter((issue) => issue.missed.kind === kind).length])
     .filter(([, , number]) => number).sort((a, b) => b[2] - a[2]);
-  $('missed-lead').textContent = `其他来源发现、而我们的验证没有报告的实现与文档问题共 ${missed.length} 个（设计层面的密码分析和侧信道不是功能等价验证的目标，不在此列）。`
-    + '每个问题的原因写在它的补充说明里，按原因归类如下；点数字看对应的问题。';
+  $('missed-lead').textContent = `其他来源发现、而${WE}的验证没有报告的${t('实现与文档问题', '实现与文档层面的发现')}共 ${missed.length} ${t('个', '项')}（设计层面的密码分析和侧信道不是功能等价验证的目标，不在此列）。`
+    + `每${t('个问题', '项')}的原因写在它的补充说明里，按原因归类如下；点数字看对应的${ISSUE}。`;
   $('missed').replaceChildren(...kinds.map(([kind, label, number]) => el('tr', {},
     el('th', {}, label), el('td', {class: 'num strong'}, el('button', {type: 'button', class: 'link num-link',
       onclick: () => { reset({missed: kind}); render(); $('details-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); }}, String(number))),
@@ -221,11 +238,11 @@ function renderAlgorithms() {
       }}, row.name)),
       el('td', {class: `num strong${row.issues.length ? '' : ' zero'}`}, String(row.issues.length)),
       cells(row.issues).map(number),
-      el('td', {}, rated ? severityBadge(rated.severity, rated.rated_by) : el('span', {class: 'none-mark'}, '—')));
+      STATIC ? null : el('td', {}, rated ? severityBadge(rated.severity, rated.rated_by) : el('span', {class: 'none-mark'}, '—')));
   }));
   const issues = allIssues();
   $('by-algo-total').replaceChildren(el('tr', {}, el('th', {}, '合计'),
-    el('td', {class: 'num strong'}, String(issues.length)), cells(issues).map(number), el('td', {})));
+    el('td', {class: 'num strong'}, String(issues.length)), cells(issues).map(number), STATIC ? null : el('td', {})));
 }
 
 function renderFilters() {
@@ -237,12 +254,12 @@ function renderFilters() {
       .filter(([, , number]) => number).map(([value, label, number]) => el('option', {value}, `${label}（${number}）`)));
     select.value = view[key];
   };
-  options('severity-filter', 'severity', [...view.data.severities.map((value) => [value, `${SEVERITY_LABEL[value]} · ${value}`]),
-                                          ['', '没有评级']], '全部严重程度');
-  options('scope-filter', 'scope', Object.entries(view.data.scopes), '全部范围');
+  if (!STATIC) options('severity-filter', 'severity', [...view.data.severities.map((value) => [value, `${SEVERITY_LABEL[value]} · ${value}`]),
+                                                       ['', '没有评级']], '全部严重程度');
+  options('scope-filter', 'scope', Object.entries(view.data.scopes), t('全部范围', '全部类型'));
   const missed = issues.filter((issue) => issue.missed);
   $('missed-filter').replaceChildren(el('option', {value: '*'}, '不按未发现原因筛选'),
-    el('option', {value: 'any'}, `我们未发现的实现与文档问题（${missed.length}）`),
+    el('option', {value: 'any'}, `${WE}未发现的${t('实现与文档问题', '实现与文档层面的发现')}（${missed.length}）`),
     ...Object.entries(view.data.missed).map(([kind, label]) => [kind, label, missed.filter((issue) => issue.missed.kind === kind).length])
       .filter(([, , number]) => number).map(([kind, label, number]) => el('option', {value: kind}, `未发现原因：${label}（${number}）`)));
   $('missed-filter').value = view.missed;
@@ -263,12 +280,12 @@ function sourceCells(issue) {
       ? el('span', {class: 'found ngcc'}, '●', issue.findings.map((item) =>
           el('a', {href: item.url, target: '_blank', rel: 'noopener', class: 'mono', title: item.title, onclick: stop}, item.id)),
           issue.notes.length ? el('a', {href: issue.notes[0].url, target: '_blank', rel: 'noopener', onclick: stop,
-            title: `ngcc-harness 的 pseudocode.md 记录了这个问题${issue.findings.length ? '' : '，没有问题编号'}`},
+            title: `ngcc-harness 的 pseudocode.md 记录了这${t('个问题', '项发现')}${issue.findings.length ? '' : t('，没有问题编号', '，没有编号')}`},
             el('small', {}, 'pseudocode.md')) : null) : null),
     el('td', {class: 'src'}, issue.papers.length
       ? el('span', {class: 'found paper', title: issue.papers.map((item) => item.result).join('；')}, '●',
           issue.papers.map((item) => el('a', {href: item.pdf, target: '_blank', rel: 'noopener', onclick: stop},
-            el('small', {}, `${SEVERITY_LABEL[item.severity] || item.severity} · ${STATUS_LABEL[item.status] || item.status}`)))) : null),
+            el('small', {}, `${STATIC ? '' : `${SEVERITY_LABEL[item.severity] || item.severity} · `}${STATUS_LABEL[item.status] || item.status}`)))) : null),
     el('td', {class: 'src'}, issue.ours.length
       ? el('span', {class: 'found ours', title: issue.ours.map((item) => item.title).join('；')}, '●',
           el('small', {}, [...new Set(issue.ours.map((item) => item.type_label))].join('、'))) : null)];
@@ -276,7 +293,7 @@ function sourceCells(issue) {
 
 function responseCell(issue) {
   if (!isPublic(issue))
-    return el('span', {class: 'muted small', title: '只有我们发现，论坛、ngcc.dev 和论文都没有报道'}, '尚未公开');
+    return el('span', {class: 'muted small', title: `只有${WE}发现，论坛、ngcc.dev 和论文都没有报道`}, '尚未公开');
   const label = view.data.responses[issue.response] || issue.response;
   return badge(label, RESPONSE_TONE[issue.response] || 'none', issue.response_note || undefined);
 }
@@ -298,9 +315,9 @@ function findingBlock(item) {
     el('header', {}, el('span', {class: 'source-kind'}, 'ngcc.dev'),
       el('a', {href: item.url, target: '_blank', rel: 'noopener'}, `${item.id}: ${item.title} ↗`),
       item.harness ? el('a', {href: item.harness, target: '_blank', rel: 'noopener'}, '复现代码（ngcc-harness）↗') : null),
-    item.inventory === false ? el('p', {class: 'match-note'}, '这条只在 ngcc.dev 报告页上，ngcc-harness 的问题清单里没有。') : null,
-    item.inventory && !item.text ? el('p', {class: 'match-note'}, 'ngcc-harness 的问题清单里有这条，ngcc.dev 报告页上还没有正文。') : null,
-    facts([['严重程度', item.severity], ['范围', item.scope],
+    item.inventory === false ? el('p', {class: 'match-note'}, `这条只在 ngcc.dev 报告页上，ngcc-harness 的${t('问题', '')}清单里没有。`) : null,
+    item.inventory && !item.text ? el('p', {class: 'match-note'}, `ngcc-harness 的${t('问题', '')}清单里有这条，ngcc.dev 报告页上还没有正文。`) : null,
+    facts([['严重程度', !STATIC && item.severity], ['范围', item.scope],
            ['状态', item.status && `${STATUS_LABEL[item.status] || item.status}（${STATUS_HINT[item.status] || item.status}）`],
            ['验证方式', VERIFICATION[item.verification] || item.verification],
            ['影响', item.affected], ['发现难度', item.discovery], ['利用条件', item.exploitation],
@@ -323,7 +340,7 @@ function paperBlock(item) {
       el('a', {href: item.pdf, target: '_blank', rel: 'noopener'}, `${item.id} result.pdf ↗`),
       el('a', {href: item.url, target: '_blank', rel: 'noopener'}, '结果目录 ↗'),
       paper.url ? el('a', {href: paper.url, target: '_blank', rel: 'noopener'}, '论文 ↗') : null),
-    facts([['结论', item.result], ['适用范围与条件', item.scope], ['严重程度', item.severity],
+    facts([['结论', item.result], ['适用范围与条件', item.scope], ['严重程度', !STATIC && item.severity],
            ['证据状态', STATUS_LABEL[item.status] || item.status], ['层面', LAYER_LABEL[item.layer] || item.layer]]),
     el('p', {class: 'match-note'}, '论文对每个候选算法只给出一条主要结论，以上为结果仓库的原文。'));
 }
@@ -345,33 +362,33 @@ function messageBlock(item, row) {
 function oursBlock(item, row) {
   const project = row.ours?.project;
   return el('article', {class: 'source ours'},
-    el('header', {}, el('span', {class: 'source-kind'}, '我们'), badge(item.type_label, 'ours'), el('b', {}, item.title),
+    el('header', {}, el('span', {class: 'source-kind'}, US), badge(item.type_label, 'ours'), el('b', {}, item.title),
       project && !STATIC ? el('a', {href: `/user?project=${encodeURIComponent(project.id)}`, target: '_blank', rel: 'noopener'},
                    `项目 ${project.name} ↗`) : null),
-    item.match_note ? el('p', {class: 'match-note'}, `与已公开问题是同一个问题：${item.match_note}`) : null,
-    el('details', {class: 'original', open: true}, el('summary', {}, '问题报告'), markdown(item.text)));
+    item.match_note ? el('p', {class: 'match-note'}, `${t('与已公开问题是同一个问题', '与已公开的发现是同一项')}：${item.match_note}`) : null,
+    el('details', {class: 'original', open: true}, el('summary', {}, t('问题报告', '发现报告')), markdown(item.text)));
 }
 
 function issueDetail(row, issue) {
-  return el('tr', {class: 'detail'}, el('td', {colspan: String(4 + SOURCES.length)}, el('div', {class: 'issue-detail'},
+  return el('tr', {class: 'detail'}, el('td', {colspan: String((STATIC ? 3 : 4) + SOURCES.length)}, el('div', {class: 'issue-detail'},
     el('section', {class: 'analysis'},
-      issue.summary ? markdown(issue.summary, 'summary') : el('p', {class: 'muted'}, '这条问题还没有经过合并，下面是原文。'),
+      issue.summary ? markdown(issue.summary, 'summary') : el('p', {class: 'muted'}, `这条${ISSUE}还没有经过合并，下面是原文。`),
       facts([['影响范围', issue.affected],
              ['发现来源', issue.found_by.map((source) => SOURCE_LABEL[source]).join('、')],
              ['证据状态', (issue.status || []).map((status) => STATUS_LABEL[status] || status).join('、')],
              isPublic(issue) ? ['设计方回应', issue.response_note ? `${view.data.responses[issue.response]}：${issue.response_note}`
                                                         : view.data.responses[issue.response]] : ['设计方回应', '尚未公开，设计方未知']])),
-    issue.missed ? el('section', {class: 'missed'}, el('h4', {}, '补充说明：我们的验证为什么没有发现'),
+    issue.missed ? el('section', {class: 'missed'}, el('h4', {}, `补充说明：${WE}的验证为什么没有发现`),
       el('p', {}, badge(issue.missed.label, issue.missed.kind === 'recorded' ? 'warn' : 'none'),
-        issue.missed.reason || '这个问题是新出现的，原因还没有分析。')) : null,
+        issue.missed.reason || `这${t('个问题', '项发现')}是新出现的，原因还没有分析。`)) : null,
     issue.messages.length ? el('section', {}, el('h4', {}, `论坛（${issue.messages.length} 条留言）`),
       issue.messages.map((item) => messageBlock(item, row))) : null,
     issue.findings.length || issue.notes.length ? el('section', {},
-      el('h4', {}, 'ngcc.dev（' + [issue.findings.length ? `问题清单 ${issue.findings.length} 条` : '',
+      el('h4', {}, 'ngcc.dev（' + [issue.findings.length ? `${t('问题', '')}清单 ${issue.findings.length} 条` : '',
                                   issue.notes.length ? `pseudocode.md 记录 ${issue.notes.length} 条` : ''].filter(Boolean).join('，') + '）'),
       issue.findings.map(findingBlock), issue.notes.map(noteBlock)) : null,
     issue.papers.length ? el('section', {}, el('h4', {}, '论文（MechCrypto）'), issue.papers.map(paperBlock)) : null,
-    issue.ours.length ? el('section', {}, el('h4', {}, `我们的验证（${issue.ours.length} 条）`),
+    issue.ours.length ? el('section', {}, el('h4', {}, `${WE}的验证（${issue.ours.length} 条）`),
       issue.ours.map((item) => oursBlock(item, row))) : null)));
 }
 
@@ -385,9 +402,9 @@ function issueRows(row, issues) {
       el('td', {class: 'issue'}, el('b', {}, issue.title),
         issue.affected ? el('span', {class: 'sub'}, issue.affected) : null,
         issue.unhandled ? el('span', {class: 'sub'}, '未经合并，按来源原样列出') : null,
-        issue.missed ? el('span', {class: 'sub missed-tag', title: issue.missed.reason}, `我们未发现：${issue.missed.label}`) : null),
+        issue.missed ? el('span', {class: 'sub missed-tag', title: issue.missed.reason}, `${WE}未发现：${issue.missed.label}`) : null),
       el('td', {class: 'scope'}, view.data.scopes[issue.scope] || issue.scope),
-      el('td', {}, severityBadge(issue.severity, issue.rated_by)),
+      STATIC ? null : el('td', {}, severityBadge(issue.severity, issue.rated_by)),
       sourceCells(issue),
       el('td', {}, responseCell(issue)));
     return open ? [line, issueDetail(row, issue)] : [line];
@@ -403,19 +420,19 @@ function candidateSection(row) {
   else if (row.stale) notes.push('论坛或 ngcc.dev 有更新，尚未重新合并：新增的条目逐条列在后面');
   if (row.error) notes.push(`上次合并失败：${row.error}`);
   if (row.notes_stale) notes.push('ngcc-harness 的 pseudocode.md 有更新，其中的记录尚未重新整理');
-  if (row.paper_stale) notes.push('论文结果仓库中这个算法的结论有更新，尚未重新判断它对应哪个问题');
-  if (!ours) notes.push('我们没有验证这个算法的项目');
+  if (row.paper_stale) notes.push('论文结果仓库中这个算法的结论有更新，尚未重新判断它对应哪' + UNIT);
+  if (!ours) notes.push(t('我们没有验证这个算法的项目', 'CryptVerify 尚未验证这个算法'));
   else if (ours.status !== 'done')
-    notes.push(`我们这个项目的问题报告没有整理完成${ours.records ? `（各环节有 ${ours.records} 条原始记录，未经核对）` : ''}，我们的发现未列入`);
+    notes.push(`${t('我们这个项目的问题报告', 'CryptVerify 对这个算法的发现')}没有整理完成${ours.records ? `（各环节有 ${ours.records} 条原始记录，未经核对）` : ''}，${WE}的发现未列入`);
   else if (ours.issues && !ours.compared && row.issues.some(isPublic))
-    notes.push(ours.compare_error ? `我们的问题与已公开问题的比对失败：${ours.compare_error}`
-      : '我们的问题还没有与已公开的问题比对，可能有重复列出的');
+    notes.push(ours.compare_error ? `${WE}的${ISSUE}与已公开${ISSUE}的比对失败：${ours.compare_error}`
+      : `${WE}的${ISSUE}还没有与已公开的${ISSUE}比对，可能有重复列出的`);
   const by = (source) => row.issues.filter((issue) => foundBy(issue, source)).length;
   return el('section', {class: 'candidate', id: `algo-${slug(row.name)}`},
     el('header', {class: 'candidate-head'},
       el('h3', {}, row.name), row.niccs_title !== row.name ? el('span', {class: 'muted small'}, row.niccs_title) : null,
       el('span', {class: 'spacer'}),
-      el('span', {class: 'muted small'}, `${row.issues.length} 个问题：${SOURCES.map((source) => `${SOURCE_LABEL[source]} ${by(source)}`).join(' · ')}`),
+      el('span', {class: 'muted small'}, `${row.issues.length} ${UNIT}：${SOURCES.map((source) => `${SOURCE_LABEL[source]} ${by(source)}`).join(' · ')}`),
       row.forum_url ? el('a', {class: 'nav-link', href: row.forum_url, target: '_blank', rel: 'noopener'}, '论坛讨论串 ↗') : null,
       row.ngcc_url ? el('a', {class: 'nav-link', href: row.ngcc_url, target: '_blank', rel: 'noopener'}, `ngcc.dev ${row.ngcc_page || ''} ↗`) : null,
       row.notes_url ? el('a', {class: 'nav-link', href: row.notes_url, target: '_blank', rel: 'noopener'}, 'pseudocode.md ↗') : null,
@@ -424,11 +441,11 @@ function candidateSection(row) {
                              rel: 'noopener', title: `我们的项目“${row.project.name}”`}, '我们的项目 ↗') : null),
     notes.length ? el('p', {class: 'candidate-note'}, notes.join('；')) : null,
     issues.length ? el('div', {class: 'table-wrap'}, el('table', {class: 'issues'},
-      el('thead', {}, el('tr', {}, el('th', {}, '问题'), el('th', {}, '范围'), el('th', {}, '严重程度'),
+      el('thead', {}, el('tr', {}, el('th', {}, ISSUE), el('th', {}, t('范围', '类型')), STATIC ? null : el('th', {}, '严重程度'),
         SOURCES.map((source) => el('th', {class: 'src'}, SOURCE_LABEL[source])), el('th', {}, '设计方回应'))),
-      el('tbody', {}, issueRows(row, issues)))) : el('p', {class: 'muted small'}, '各来源都没有发现问题。'),
+      el('tbody', {}, issueRows(row, issues)))) : el('p', {class: 'muted small'}, t('各来源都没有发现问题。', '各来源都没有发现。')),
     !filtering() && row.other.length ? el('details', {class: 'other'},
-      el('summary', {}, `不属于问题报告的论坛留言（${row.other.reduce((sum, item) => sum + item.messages.length, 0)} 条）`),
+      el('summary', {}, `${t('不属于问题报告', '不属于发现')}的论坛留言（${row.other.reduce((sum, item) => sum + item.messages.length, 0)} 条）`),
       row.other.map((item) => el('div', {class: 'other-group'}, el('p', {class: 'muted'}, item.note),
         item.messages.map((message) => messageBlock(message, row))))) : null);
 }
@@ -439,10 +456,11 @@ function renderDetails() {
   const total = allIssues().length;
   const shown = view.data.candidates.reduce((sum, row) => sum + row.issues.filter((issue) => visible(row, issue)).length, 0);
   const what = view.source === 'all'
-    ? {any: '', only: '只有一个来源发现的问题', shared: '多个来源都发现的问题'}[view.overlap]
-    : {any: `${SOURCE_LABEL[view.source]}发现的问题`, only: `只有${SOURCE_LABEL[view.source]}发现的问题`,
-       shared: `${SOURCE_LABEL[view.source]}与其他来源都发现的问题`}[view.overlap];
-  $('shown').replaceChildren(...[`${what ? `${what}：` : ''}显示 ${shown} / ${total} 个问题，${sections.length} 个算法。点一行展开各来源的原文。`,
+    ? {any: '', only: t('只有一个来源发现的问题', '只有一个来源报道的发现'), shared: t('多个来源都发现的问题', '多个来源都报道的发现')}[view.overlap]
+    : {any: t(`${SOURCE_LABEL[view.source]}发现的问题`, `${SOURCE_LABEL[view.source]}的发现`),
+       only: t(`只有${SOURCE_LABEL[view.source]}发现的问题`, `只有${SOURCE_LABEL[view.source]}报道的发现`),
+       shared: t(`${SOURCE_LABEL[view.source]}与其他来源都发现的问题`, `${SOURCE_LABEL[view.source]}与其他来源都报道的发现`)}[view.overlap];
+  $('shown').replaceChildren(...[`${what ? `${what}：` : ''}显示 ${shown} / ${total} ${UNIT}，${sections.length} 个算法。点一行展开各来源的原文。`,
     filtering() ? el('button', {type: 'button', class: 'link', onclick: () => {
       reset({query: ''}); $('search').value = ''; render();
     }}, ' 清除筛选') : null].filter(Boolean));
