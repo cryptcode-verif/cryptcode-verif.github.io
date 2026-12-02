@@ -152,8 +152,8 @@ function renderHead() {
         `${data.candidates.filter((row) => row.paper).length} 个算法有结论。`),
       el('td', {class: 'when'}, fetched)) : null,
     el('tr', {}, el('th', {}, '我们'),
-      el('td', {}, '本平台对各算法做形式化验证时整理的问题报告（实现缺陷、文档与实现不一致、文档内部不一致、文档未定义），见 ',
-        STATIC ? '验证报告' : el('a', {href: '/report'}, '验证报告'), `。${projects} 个算法有对应项目，其中 ${reports} 个的问题报告已整理完成。`),
+      el('td', {}, '本平台对各算法做形式化验证时整理的问题报告（实现缺陷、文档与实现不一致、文档内部不一致、文档未定义）',
+        STATIC ? null : ['，见 ', el('a', {href: '/report'}, '验证报告')], `。${projects} 个算法有对应项目，其中 ${reports} 个的问题报告已整理完成。`),
       el('td', {class: 'when'}, data.exported_at ? `导出于 ${dateTime(data.exported_at)}` : '实时读取项目记录')));
   $('method').textContent = '合并方式：每个算法的论坛留言和 ngcc.dev 问题由模型按内容归并成问题并写出中文标题与摘要'
     + (data.merged_at ? `（${dateTime(data.merged_at)}）` : '') + '；我们的问题再与已公开的逐条比对，同一个问题并在一起'
