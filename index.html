@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN" data-static>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>候选算法问题汇总 · CryptVerify</title>
+  <link rel="stylesheet" href="report.css">
+  <link rel="stylesheet" href="known.css">
+</head>
+<body>
+  <header class="titlebar">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">◇</span>CryptVerify</a>
+    <span class="crumb">已公开的问题</span>
+    <span class="spacer"></span>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <div class="segmented family-tabs hidden" role="tablist" aria-label="按算法类型查看" id="family-tabs"></div>
+      <h1 id="title">ngcc 候选算法问题汇总</h1>
+      <p class="lead" id="lead">正在读取…</p>
+    </section>
+
+    <section class="panel" id="sources-panel">
+      <h2>数据来源</h2>
+      <div class="table-wrap"><table class="sources"><tbody id="sources"></tbody></table></div>
+      <p class="muted small" id="method"></p>
+    </section>
+
+    <section class="panel">
+      <h2>总览</h2>
+      <div class="figures" id="figures"></div>
+      <div class="table-wrap"><table class="by-source">
+        <thead><tr><th>来源</th><th class="num">发现的问题</th><th class="num">独立发现<span class="th-note">只有这个来源报道</span></th>
+          <th class="num">与其他来源重合</th><th>重合情况</th></tr></thead>
+        <tbody id="by-source"></tbody>
+      </table></div>
+      <p class="muted small">点数字可在下面的“问题明细”中只看对应的问题。</p>
+    </section>
+
+    <section class="panel hidden" id="missed-panel">
+      <h2>别人发现而我们没有发现的实现与文档问题</h2>
+      <p class="muted small" id="missed-lead"></p>
+      <div class="table-wrap"><table class="by-reason">
+        <thead><tr><th>原因</th><th class="num">问题</th><th>说明</th></tr></thead>
+        <tbody id="missed"></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>各算法统计</h2>
+      <p class="muted small">每个算法发现的问题数（同一个问题多个来源都报道时只算一个），以及各来源发现了多少、独立发现了多少。点算法名跳到它的问题明细。</p>
+      <div class="table-wrap"><table class="by-algo">
+        <thead>
+          <tr><th rowspan="2">算法</th><th rowspan="2" class="num">问题</th><th colspan="4" class="group">各来源发现</th>
+            <th colspan="4" class="group">独立发现（仅此来源）</th><th rowspan="2" class="num">多个来源</th><th rowspan="2">最高严重程度</th></tr>
+          <tr><th class="num first">论坛</th><th class="num">ngcc.dev</th><th class="num">论文</th><th class="num">我们</th>
+            <th class="num first">论坛</th><th class="num">ngcc.dev</th><th class="num">论文</th><th class="num">我们</th></tr>
+        </thead>
+        <tbody id="by-algo"></tbody>
+        <tfoot id="by-algo-total"></tfoot>
+      </table></div>
+    </section>
+
+    <section class="panel" id="details-panel">
+      <h2>问题明细</h2>
+      <div class="toolbar">
+        <div class="segmented" role="tablist" aria-label="按来源筛选" id="source-filter">
+          <button type="button" role="tab" data-source="all" aria-selected="true">全部</button>
+          <button type="button" role="tab" data-source="forum" aria-selected="false">论坛</button>
+          <button type="button" role="tab" data-source="ngcc" aria-selected="false">ngcc.dev</button>
+          <button type="button" role="tab" data-source="paper" aria-selected="false">论文</button>
+          <button type="button" role="tab" data-source="ours" aria-selected="false">我们</button>
+        </div>
+        <div class="segmented" role="tablist" aria-label="按是否独立发现筛选" id="overlap-filter">
+          <button type="button" role="tab" data-overlap="any" aria-selected="true">不限</button>
+          <button type="button" role="tab" data-overlap="only" aria-selected="false">仅独立发现</button>
+          <button type="button" role="tab" data-overlap="shared" aria-selected="false">多个来源</button>
+        </div>
+        <select id="severity-filter" aria-label="按严重程度筛选"></select>
+        <select id="scope-filter" aria-label="按范围筛选"></select>
+        <select id="missed-filter" aria-label="按我们未发现的原因筛选"></select>
+        <input id="search" type="search" placeholder="搜索算法、问题或原文" aria-label="搜索算法、问题或原文">
+      </div>
+      <p class="muted small" id="shown"></p>
+      <div id="candidates"></div>
+      <p class="empty hidden" id="empty">没有符合条件的问题。</p>
+    </section>
+  </main>
+
+  <script src="markdown.js"></script>
+  <script type="module" src="known.js"></script>
+</body>
+</html>
